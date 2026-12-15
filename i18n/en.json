@@ -1,4 +1,12 @@
 {
+  "panel": "Panel only",
+  "apps": "Selected apps",
+  "system": "System-wide",
+  "terminal": "Auto in supported fields. In terminals, Ctrl+Alt+I arms one phrase.",
+  "local": "Only the draft below is active.",
+  "install": "Install the Fcitx module with scripts/ime install.",
+  "saveError": "Could not save. Check file permissions.",
+  "draft": "Panel draft",
   "auto": "Auto", "assist": "Assist", "alert": "Alert",
   "sound": "Sound", "muted": "Muted", "clear": "Clear",
   "undo": "Undo · Ctrl+Z", "fix": "Convert · Ctrl+Enter",

@@ -1,0 +1,61 @@
+#!/bin/bash
+# Replay fixed, unsent drafts on private Wayland displays. No real session,
+# clipboard, network provider, credential file or desktop preferences are used.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+lab=$(mktemp -d /tmp/autopilot-lab.XXXXXXXX)
+trap 'rm -rf -- "$lab"' EXIT
+cp tests/ime-session "$lab/session"
+cp tests/field.py "$lab/"
+mkdir -p "$lab"/{home/codex,run,app/scripts,app/assets}
+printf '#!/bin/bash\necho "$1" >> "%s/layout"\n' "$lab" > "$lab/app/scripts/layout"
+chmod +x "$lab/app/scripts/layout"
+chmod 700 "$lab/run"
+env -i PATH=/usr/bin:/bin HOME="$lab/home" scripts/ime stage "$lab/app"
+g++ -std=c++20 tests/policy.cpp -ljson-c -o "$lab/policy"
+"$lab/policy" "$lab/home/.config"
+cd "$lab"
+cat > home/codex/config.toml <<CFG
+model_provider = "localtest"
+check_for_update_on_startup = false
+[model_providers.localtest]
+name = "Local test only"
+base_url = "http://127.0.0.1:1/v1"
+wire_api = "responses"
+requires_openai_auth = false
+[projects."$lab"]
+trust_level = "trusted"
+[analytics]
+enabled = false
+CFG
+printf 'output * resolution 1024x768\nxwayland disable\nexec %s/session\n' "$lab" > sway.conf
+run_one() {
+  local label=$1
+  : > result
+  rm -f focused
+  : > layout
+  printf '{"scope":"%s","apps":["%s"],"sound":false}\n' "$2" "$3" > home/.config/omarchy/autopilot.json
+  env -i LANG=C.UTF-8 PATH=/usr/bin:/bin HOME="$lab/home" XDG_RUNTIME_DIR="$lab/run" \
+    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+    SAMPLE="$5" EXPECTED="$6" ARM="$4" CLIENT="${8:-terminal}" \
+    dbus-run-session -- timeout 12 sway -c "$lab/sway.conf" >run.log 2>&1
+  grep -q "Loaded addon autopilot" fcitx.log || { echo "Missing Fcitx module"; exit 1; }
+  if ! grep -qx PASS result || [[ "$(cat layout)" != "$7" ]]; then
+    echo "FAIL $label"; grep -i 'autopilot' fcitx.log | head -4 || true; exit 1
+  fi
+  echo "PASS $label"
+}
+sample="יקךךם ים' שרק טםו"
+en="hello how are you"
+# Every case must exit with a matching draft and the expected number of switches.
+run_one terminal-default system pilot-test no "$sample" "$sample" ""
+run_one terminal-armed system pilot-test yes "$sample" "$en" us
+run_one selected apps pilot-test yes "$sample גםןמע אםגשט" "$en doing today" us
+run_one excluded apps different yes "$sample" "$sample" ""
+run_one panel panel pilot-test yes "$sample" "$sample" ""
+run_one intentional system pilot-test yes "שלום מה שלומך היום!" "שלום מה שלומך היום!" ""
+run_one prose system different no "$sample" "$en" us prose
+run_one sensitive system pilot-test no "$sample" "$sample" "" password
+run_one app-prose apps field.py no "$sample" "$en" us prose
+run_one other-prose apps ignored no "$sample" "$sample" "" prose
+run_one protected-prefix system field.py no "שלום $sample" "שלום $en" us prose

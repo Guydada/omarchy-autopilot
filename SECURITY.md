@@ -1,7 +1,9 @@
 # Privacy and security
 
-Omarchy loads plugins into its unsandboxed shell. Review the code before installing updates. This panel processes ordinary text typed in its own editor. It does not inspect other windows or send drafts to another process. On correction or undo, a time-limited helper reads Hyprland keyboard metadata and requests an absolute layout index. It receives only the target layout code. Sound uses a separate time-limited player for the bundled WAV.
+Omarchy loads the panel into its unsandboxed shell. The optional native module runs inside Fcitx 5. Read [the field checks](ime/pilot.cpp) and [scope parser](ime/policy.h) before installing.
 
-Closing destroys the editor. Qt and the operating system manage memory. This does not guarantee secure erasure. Text you deliberately copy or select can reach desktop clipboard tools. Keep secrets out of this editor.
+The module processes supported input-method events for focused fields. It does not request surrounding text, inspect the clipboard, log drafts or send data over a network. The picker lists Hyprland app classes. It saves scope, selected IDs and sound under `~/.config/omarchy/autopilot.json`. Only fixed commands for switching to US English and playing the bundled tone run on correction.
 
-Report problems with synthetic samples, the plugin revision and the keyboard layout. Omit personal text, logs and desktop captures. Use GitHub private reporting for sensitive issues when available.
+Field type and app identity depend on client metadata. A browser, remote desktop, embedded shell or custom password form can report ordinary text. Terminal composition is opt-in when the client identifies a terminal. Avoid activating composition for secrets. Use Panel only for sensitive work. Removing the module with `scripts/ime remove` unloads it by restarting the user input service.
+
+Pending text is held in memory. Secure erasure is not guaranteed. Send reports with synthetic examples and omit personal data, logs and desktop captures.

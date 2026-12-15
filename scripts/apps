@@ -1,0 +1,5 @@
+#!/bin/bash
+# List window classes for the app picker. Only class identifiers leave jq.
+# Include inactive apps via the saved allowlist in the UI.
+set -euo pipefail
+hyprctl -j clients | jq -c '[.[].class | strings | select(test("^[a-zA-Z0-9._-]{1,128}$"))] | unique | .[:128]'

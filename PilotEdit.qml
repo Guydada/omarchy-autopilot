@@ -9,7 +9,7 @@ TextEdit {
     id: field
     textFormat: TextEdit.PlainText
     wrapMode: TextEdit.Wrap
-    inputMethodHints: Qt.ImhNoPredictiveText
+    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
     property string mode: "auto"
     property bool english: false
     property bool canRevert: false

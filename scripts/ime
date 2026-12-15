@@ -1,0 +1,53 @@
+#!/bin/bash
+# Build the optional Fcitx module against the local ABI. No privileged install.
+# Preferences and the existing Fcitx keyboard profile survive removal.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+root=$PWD
+lib="$HOME/.local/lib/omarchy-autopilot"
+addon="${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/addon/autopilot.conf"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
+case ${1:-} in
+  remove)
+    rm -f -- "$addon" "$lib/libautopilot.so"
+    systemctl --user restart omarchy-fcitx5.service
+    exit ;;
+  stage) root=${2:?} ;;
+  install) ;;
+  *) echo "Usage: scripts/ime install|remove" >&2; exit 2 ;;
+esac
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+python3 - "$tmp" "$root" <<'PY'
+import json,sys
+from pathlib import Path
+s=Path('Model.js').read_text().split('"')
+weights=bytes.fromhex(s[5])
+assert len(s[1]) == len(s[3]) == 29 and len(weights)==27000
+Path(sys.argv[1],"table.h").write_text(
+    '#include <string_view>\nconstexpr std::u32string_view il=U"'+s[1]+'";\n'
+    'constexpr std::string_view us="'+s[3]+'";\n'
+    'constexpr char root[]='+json.dumps(sys.argv[2])+';\n'
+    'constexpr unsigned char scores[]={'+','.join(map(str,weights))+'};\n')
+PY
+g++ -std=c++20 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs -I"$tmp" ime/pilot.cpp \
+  $(pkg-config --cflags --libs Fcitx5Core json-c) -o "$tmp/libautopilot.so"
+mkdir -p "$lib" "$(dirname "$addon")" "$config"
+cat > "$tmp/addon" <<CFG
+[Addon]
+Name=אוטוPilot
+Comment=Compose Hebrew-layout corrections in supported text fields
+Category=Module
+Version=1
+Library=$lib/libautopilot
+Type=SharedLibrary
+OnDemand=False
+Configurable=False
+CFG
+install -m 755 "$tmp/libautopilot.so" "$lib/libautopilot.new"
+mv -f "$lib/libautopilot.new" "$lib/libautopilot.so"
+install -m 644 "$tmp/addon" "$addon"
+if [[ $1 == install ]]; then
+  systemctl --user restart omarchy-fcitx5.service
+  systemctl --user is-active --quiet omarchy-fcitx5.service
+fi

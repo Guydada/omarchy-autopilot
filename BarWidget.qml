@@ -2,6 +2,8 @@
 // The writing surface exists only while the panel is open.
 // INVARIANT: No draft text is sent to IPC, settings or a process.
 import QtQuick
+import Quickshell
+import "Scope.js" as Scope
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.Ui
@@ -14,7 +16,50 @@ Panel {
     ipcTarget: moduleName
     implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
-    property bool audible: true
+    readonly property string homeDir: Quickshell.env("HOME")
+    readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || homeDir + "/.config"
+    readonly property string dataDir: Quickshell.env("XDG_DATA_HOME") || homeDir + "/.local/share"
+    property var policy: Scope.load(preferences.text())
+    property bool saveFailed: false
+    readonly property bool audible: policy.sound
+    readonly property bool available: addon.text().includes("Library=")
+    property var runningApps: []
+    function save(scope, apps, sound) {
+        const next = {scope: scope, apps: apps, sound: sound}
+        saveFailed = false
+        preferences.setText(JSON.stringify(next) + "\n")
+    }
+    FileView {
+        id: preferences
+        path: root.configDir + "/omarchy/autopilot.json"
+        printErrors: false
+        atomicWrites: true
+        blockLoading: true
+        watchChanges: true
+        onFileChanged: reload()
+        onSaveFailed: { root.saveFailed = true; reload() }
+    }
+    FileView {
+        id: addon
+        path: root.dataDir + "/fcitx5/addon/autopilot.conf"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+    }
+    Process {
+        id: listApps
+        command: ["timeout","1",decodeURIComponent(Qt.resolvedUrl("scripts/apps").toString().replace(/^file:\/\//, ""))]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.runningApps = Scope.ids(JSON.parse(text)) }
+                catch (e) { root.runningApps = [] }
+            }
+        }
+    }
+    onOpenedChanged: {
+        if (opened && policy.scope === "apps") listApps.running = true
+        if (!opened) runningApps = []
+    }
     property bool audioError: false
     property string mode: "auto"
     Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -94,9 +139,54 @@ Panel {
                         anchors.right: parent.right
                         text: strings.t(root.audible ? "sound" : "muted")
                         selected: root.audible
-                        onClicked: { root.audible = !root.audible; edit.forceActiveFocus() }
+                        onClicked: { root.save(root.policy.scope,root.policy.apps,!root.audible); edit.forceActiveFocus() }
                     }
                 }
+                ButtonGroup {
+                    id: scopes
+                    options: ["panel","apps","system"].map(m => ({value:m, label:strings.t(m)}))
+                    value: root.policy.scope
+                    enabled: root.available
+                    opacity: enabled ? 1 : 0.55
+                    onChanged: value => {
+                        root.save(value,root.policy.apps,root.audible)
+                        if (value === "apps") listApps.running = true
+                        edit.forceActiveFocus()
+                    }
+                }
+                Caption {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    opacity: 0.85
+                    text: strings.t(root.saveFailed ? "saveError" : !root.available ? "install"
+                                    : root.policy.scope === "panel" ? "local" : "terminal")
+                }
+                Flickable {
+                    id: appList
+                    visible: root.available && root.policy.scope === "apps"
+                    width: parent.width
+                    height: Math.min(Style.space(142),contentHeight)
+                    contentHeight: appColumn.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: appColumn
+                        width: parent.width
+                        Repeater {
+                            model: Scope.ids(root.runningApps.concat(root.policy.apps)).sort()
+                            Button {
+                                required property string modelData
+                                width: appColumn.width
+                                leftAlign: true
+                                selected: root.policy.apps.includes(modelData)
+                                text: (selected ? "✓  " : "+  ") + modelData
+                                onClicked: root.save("apps",Scope.toggle(root.policy.apps,modelData),root.audible)
+                            }
+                        }
+                    }
+                }
+                Rectangle { width: parent.width; height: 1; color: Commons.Color.foreground; opacity: 0.22 }
+                Caption { text: strings.t("draft"); font.bold: true }
                 Item {
                     width: parent.width
                     height: modes.implicitHeight

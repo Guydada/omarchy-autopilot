@@ -2,41 +2,46 @@
 
 [![Omarchy 4.6.1](https://img.shields.io/badge/Omarchy-4.6.1-81a1c1)](https://omarchy.org/) [![GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-a3be8c)](LICENSE)
 
-**אוטוPilot** catches English typed with the standard Israeli keyboard layout inside a temporary Omarchy writing panel. A correction switches Hyprland to US English, including the next app you type in. A short chirp signals the change. While Undo is available, Ctrl+Z restores the original keystrokes and switches back to Hebrew.
+**אוטוPilot** catches English typed on the standard Israeli keyboard layout. It uses a local statistical model. A correction switches compatible Hyprland keyboards to US English and plays a short optional chirp.
 
-<img src="assets/panel.png" width="510" alt="Muted Auto mode after converting hello how are you. Undo is available.">
+<img src="assets/panel.png" width="475" alt="System-wide scope and the temporary writing panel">
+
+## Start here
+
+Click the keyboard icon or run `omarchy-shell guydada.autopilot toggle`. Scope and sound preferences persist. The panel works by itself. Other apps require the optional Fcitx module below.
+
+| Scope | Where correction runs |
+| --- | --- |
+| Panel only | Only the panel draft. This is the default. |
+| Selected apps | Choose from open app IDs. Click a checked ID to remove it. A browser rule covers the whole browser. |
+| System-wide | Supported Fcitx fields, excluding fields marked sensitive, password, URL, email, numeric or input-method disabled. |
+
+In an enabled terminal such as Foot, press **Ctrl+Alt+I** before the next phrase. Start within five seconds. Try typing `hello how are you` in a Codex prompt with Hebrew active. The terminal requires a new shortcut after each phrase. Never arm it for a secret or shell command.
+
+<img src="assets/apps.png" width="365" alt="Selected apps with an example terminal checked">
+
+Outside the panel the input method composes a short phrase inline. Backspace edits the pending text, Escape cancels and Return commits pending text without submitting it. A pause commits the original after 1.6 seconds. Once committed, editing belongs to the app.
+
+**Panel draft** has separate Auto, Assist and Alert modes. Ctrl+Enter accepts a suggestion and Ctrl+Z restores a reversible correction and Hebrew. Copy anything you wish to keep before closing. Closing clears this draft.
 
 ## Install
-
-Tested with Omarchy 4.6.1 on ARM64 Linux. Sound uses PipeWire’s `pw-play` and GNU `timeout`.
 
 ```sh
 omarchy plugin add https://github.com/Guydada/omarchy-autopilot.git
 omarchy plugin enable guydada.autopilot --after omarchy.keyboard-layout
 ```
 
-## Start here
+For app scopes, review [the module](ime/pilot.cpp) and [privacy notes](SECURITY.md). Requires Omarchy's Fcitx 5 service, g++, pkg-config, Python 3 and json-c. The command builds locally and restarts the user input service. Finish any pending composition first.
 
-Click the keyboard icon or run `omarchy-shell guydada.autopilot toggle`. Select Hebrew and type `hello how are you` using the English keys. Pasting bypasses detection.
+```sh
+cd ~/.config/omarchy/plugins/guydada.autopilot
+scripts/ime install
+```
 
-| Mode | What happens |
-| --- | --- |
-| Auto | Converts a likely English phrase after evidence from two words. Switches the desktop to English. |
-| Assist | Signals a likely mistake. Use Ctrl+Enter when Convert appears. |
-| Alert | Signals while suspicious typing continues. Keeps the text and layout unchanged. |
+Update with `omarchy plugin update guydada.autopilot`. Rebuild the optional module with `scripts/ime install` after updates. Run `omarchy restart shell` to refresh cached widgets. Run `scripts/ime remove` before removing the plugin.
 
-**Closing the panel clears the draft.** Copy anything you want to keep first. Mute suppresses audio. Clear resets the text and undo history. Preferences last for the current shell session.
+## Limits
 
-## Scope and limits
+Tested under Omarchy 4.6.1 on ARM64. Clients must send supported input-method events. App IDs can differ from window classes. An app that omits or mislabels field metadata can defeat field exclusions. Embedded terminals may look like ordinary text fields. Choose Selected apps to limit exposure.
 
-Detection and text edits stay inside this plain-text panel. A confirmed correction changes the desktop layout. All keyboards must share the same US and Israeli layout pair in either order. If the switch fails, the panel reports it and keeps the local correction. There is no global keyboard listener, automatic clipboard access, network service or saved typing history. See [privacy](SECURITY.md).
-
-Use lowercase English prose with the standard US and Israeli layouts. The detector looks at typing at the end of the draft. Cursor movement, other edits, a focus change or a five-second pause end local translation. The desktop layout persists until changed. The Undo button shows when the converted range is still reversible.
-
-Short words can be ambiguous. A leading `גם` can mean Hebrew “also” or the English keys for “do”. The detector preserves it. Names, punctuation and mixed-language text can yield missed or partial corrections. Try Assist for mixed writing.
-
-## Verify or update
-
-Use `omarchy plugin update guydada.autopilot` to update or `omarchy plugin disable guydada.autopilot` to turn it off.
-
-See [tests and measurements](AGENTS.md), [design decisions](DECISIONS.md) and the [model builder](scripts/build.py). The bundled weights are aggregate trigram scores from installed English and Hebrew gettext catalogs. Regeneration varies by distribution. The evaluation excludes WebKit catalogs from training. Its interface strings do not measure everyday conversation.
+Short words, names and punctuation can be ambiguous. The model can miss a correction or translate part of a mixed phrase. The desktop switch requires all keyboards to share the US and Israeli pair. See [verification](AGENTS.md), [tradeoffs](DECISIONS.md) and [model generation](scripts/build.py).

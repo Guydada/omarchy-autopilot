@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "guydada.autopilot",
   "name": "אוטוPilot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Guydada",
-  "description": "A private writing panel for English typed on a Hebrew keyboard layout.",
+  "description": "Offline Hebrew layout correction with optional app scopes for Fcitx 5.",
   "kinds": ["bar-widget"],
   "entryPoints": {"barWidget": "BarWidget.qml"},
   "barWidget": {
