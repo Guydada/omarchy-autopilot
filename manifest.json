@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "guydada.autopilot",
+  "name": "אוטוPilot",
+  "version": "0.1.0",
+  "author": "Guydada",
+  "description": "A private writing panel for English typed on a Hebrew keyboard layout.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "BarWidget.qml"},
+  "barWidget": {
+    "displayName": "אוטוPilot",
+    "description": "Detect and undo Hebrew layout mistakes locally",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

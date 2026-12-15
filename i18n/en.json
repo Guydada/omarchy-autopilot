@@ -1,0 +1,10 @@
+{
+  "auto": "Auto", "assist": "Assist", "alert": "Alert",
+  "sound": "Sound", "muted": "Muted", "clear": "Clear",
+  "undo": "Undo · Ctrl+Z", "fix": "Convert · Ctrl+Enter",
+  "here": "Only this panel · closing clears the draft",
+  "sample": "With Hebrew active, type hello how are you",
+  "english": "English in this draft", "possible": "Looks like English",
+  "waiting": "Watching for English", "mutedError": "Audio unavailable",
+  "editor": "Temporary draft", "alerts": "Signals · %1"
+}

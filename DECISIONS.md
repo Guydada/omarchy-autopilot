@@ -1,0 +1,8 @@
+# Decisions
+
+1. A native Omarchy panel owns a temporary Qt editor. This replaces the separate browser trial and avoids a background process, global input capture and synthetic edits to unrelated applications.
+2. The panel translates subsequent characters locally. A desktop layout change could race the next keystroke or affect a newly focused application. Paste, cursor moves and external edits break the run.
+3. Quantized trigram scores use public system translations. A remote model would expose drafts. Single-word evidence can trigger warnings, while automatic conversion requires two supporting words.
+4. Preserve ambiguous Hebrew prefixes even at the cost of partial English conversion. Keep an offset for explicit undo. Derive the original from the unchanged range instead of retaining a second copy.
+5. A short generated tone plays only on demand. A one-shot timeout bounds the player. Muting keeps the visual counter available without opening an audio stream.
+6. GPL-3.0-or-later follows the Omarchy plugin ecosystem. The repository checks retain their individual MIT notices.

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Verify the plain editor offscreen. Never address a desktop window.
+# The Qt test runner and the C++ smoke test both use synthetic input.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export QT_QPA_PLATFORM=offscreen
+/usr/lib/qt6/bin/qmltestrunner -input tests
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/keys"; rmdir "$tmp"' EXIT
+g++ -std=c++17 tests/keys.cpp $(pkg-config --cflags --libs Qt6Quick) -o "$tmp/keys"
+"$tmp/keys"

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 224" width="1120" height="224" role="img" aria-labelledby="name">
+  <title id="name">אוטוPilot — Hebrew to English for Omarchy</title>
+  <rect width="1120" height="224" rx="21" fill="#19212e"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="58" y="66" fill="#8fbcbb" font-size="17" letter-spacing="4">OMARCHY</text>
+    <text x="54" y="149" direction="ltr" fill="#eceff4" font-weight="bold" font-size="72">אוטוPilot</text>
+    <g fill="#273448" stroke="#485973" stroke-width="2">
+      <rect x="516" y="60" width="200" height="104" rx="16"/>
+      <rect x="850" y="60" width="210" height="104" rx="16"/>
+    </g>
+    <text x="616" y="126" fill="#d8dee9" font-size="42" text-anchor="middle">יקךךם</text>
+    <path d="M752 112h58m-20-20 20 20-20 20" fill="none" stroke="#8fbcbb" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="955" y="126" fill="#a3d7cf" font-size="42" text-anchor="middle">hello</text>
+  </g>
+</svg>
