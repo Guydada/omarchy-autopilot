@@ -29,6 +29,15 @@ Path(sys.argv[1],"table.h").write_text(
     'constexpr std::string_view us="'+s[3]+'";\n'
     'constexpr char root[]='+json.dumps(sys.argv[2])+';\n'
     'constexpr unsigned char scores[]={'+','.join(map(str,weights))+'};\n')
+rules=json.loads(Path("Openings.js").read_text().split("const rules = ",1)[1])
+keys=str.maketrans(s[3],s[1])
+def literal(word):
+    return 'U'+json.dumps(word.translate(keys),ensure_ascii=False)
+with Path(sys.argv[1],"table.h").open("a") as header:
+    for name in ["soft","protect"]:
+        header.write("constexpr std::u32string_view "+name+"[]={"+','.join(map(literal,rules[name]))+"};\n")
+    pairs=['{'+literal(a)+','+literal(b)+'}' for a,words in rules["follow"].items() for b in words]
+    header.write("constexpr std::u32string_view links[][2]={"+','.join(pairs)+"};\n")
 PY
 g++ -std=c++20 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs -I"$tmp" ime/pilot.cpp \
   $(pkg-config --cflags --libs Fcitx5Core json-c) -o "$tmp/libautopilot.so"

@@ -98,7 +98,7 @@ TestCase {
         verify(!edit.revert())
     }
     function test_mixedAmbiguity() {
-        for (let prefix of ["כן ", "גם ", "אם ", "יש "]) {
+        for (let prefix of [" כן ", "שלום  גם ", "כן ", "גם ", "אם ", "יש "]) {
             edit.discard()
             type(prefix + raw("hello how are you"))
             compare(edit.text,prefix+"hello how are you")
@@ -248,5 +248,16 @@ TestCase {
         edit.layoutChanged("il")
         keyClick(Qt.Key_Z,Qt.ControlModifier)
         compare(edit.text,raw("hello how are you"))
+    }
+    function test_context_data() {
+        return ["do  you think", "go  to the settings", "hey can you help", "oh hey how are you", "do you think",
+                "to be honest", "can we go to the store", "go to the settings"].map(s => ({tag:s, phrase:s}))
+    }
+    function test_context(data) {
+        const original = raw(data.phrase)
+        type(original)
+        compare(edit.text, data.phrase)
+        verify(edit.revert())
+        compare(edit.text, original)
     }
 }

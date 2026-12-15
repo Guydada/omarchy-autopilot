@@ -23,7 +23,7 @@ for i, pattern in enumerate(("[a-z]+", "[א-ת]+")):
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     (folder/"tests").mkdir()
-    for name in ("PilotEdit.qml", "Model.js", "Pilot.js"):
+    for name in ("PilotEdit.qml", "Model.js", "Pilot.js", "Openings.js"):
         shutil.copy(root/name,folder)
     (folder/"tests/tst_Catalog.qml").write_text("""
 import QtQuick

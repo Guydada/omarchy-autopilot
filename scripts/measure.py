@@ -51,7 +51,7 @@ TestCase {{
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     (folder/"tests").mkdir()
-    for name in ("PilotEdit.qml", "Model.js", "Pilot.js"):
+    for name in ("PilotEdit.qml", "Model.js", "Pilot.js", "Openings.js"):
         shutil.copy(ROOT/name, folder)
     runs = {m: [] for m in ("baseline", "auto", "alert")}
     for i in range(5):

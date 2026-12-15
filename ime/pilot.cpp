@@ -4,6 +4,7 @@
 // The explicit one-phrase shortcut uses Fcitx composition in the terminal.
 #include "policy.h"
 #include "table.h"
+#include <algorithm>
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/misc.h>
 #include <fcitx-utils/utf8.h>
@@ -59,9 +60,9 @@ struct Phrase : InputContextProperty {
     if (timer)
       timer->setEnabled(false);
   }
-  std::string text(bool en) const {
+  std::string text(bool en, size_t length = std::u32string_view::npos) const {
     std::string result;
-    for (auto c : pending) {
+    for (auto c : std::u32string_view(pending).substr(0, length)) {
       auto index = il.find(c);
       if (c == ' ')
         result += ' ';
@@ -72,18 +73,46 @@ struct Phrase : InputContextProperty {
     }
     return result;
   }
-  bool ready(bool &boundary) const {
+  // Preserve an ambiguous opening until the next complete word decides
+  // whether it belongs to the conversion. Never reach outside this run.
+  bool ready(size_t &skip) const {
     Evidence review;
+    std::u32string_view run(pending);
+    size_t start = 0;
     bool likely = false;
-    for (auto c : pending) {
-      if (c == ' ' && review.len && review.word <= 0)
-        boundary = true;
-      likely = review.push(c);
+    for (size_t i = 0; i < run.size(); ++i) {
+      if (run[i] == ' ' && i == skip)
+        ++skip;
+      if (run[i] == ' ' && i > start) {
+        auto word = run.substr(start, i - start);
+        bool first = start == skip;
+        bool drop =
+            (first && std::ranges::find(protect, word) != std::end(protect)) ||
+            (review.word <= 0 &&
+             std::ranges::find(soft, word) == std::end(soft));
+        if (first || review.word <= 0) {
+          auto next = run.find_first_not_of(U' ', i + 1);
+          auto after = run.find(U' ', next);
+          for (const auto &pair : links) {
+            if (pair[0] != word)
+              continue;
+            if (after == run.npos)
+              return false;
+            drop = pair[1] != run.substr(next, after - next);
+            if (!drop)
+              break;
+          }
+        }
+        if (drop) {
+          skip = i + 1;
+          review = {};
+        }
+      }
+      if (run[i] == ' ')
+        start = i + 1;
+      likely = review.push(run[i]);
     }
-    boundary = boundary || pending == U"אם " || pending == U"כן " ||
-               pending == U"גם " || pending == U"יש " || pending == U"ועוד " ||
-               pending == U"וגם ";
-    return !boundary && likely;
+    return likely;
   }
 };
 class Pilot final : public AddonInstance {
@@ -249,8 +278,20 @@ class Pilot final : public AddonInstance {
       p->composing = terminal;
       if (terminal)
         e.filterAndAccept();
-      bool boundary = false;
-      if (p->ready(boundary)) {
+      size_t skip = 0;
+      bool ready = p->ready(skip);
+      if (skip == p->pending.size()) {
+        finish(ic, p, true);
+        return;
+      }
+      if (skip) {
+        if (terminal) {
+          show(ic, "");
+          ic->commitString(p->text(false, skip));
+        }
+        p->pending.erase(0, skip);
+      }
+      if (ready) {
         auto policy = Policy::read(ic->program());
         if (!policy.allowed) {
           finish(ic, p, true);
@@ -282,12 +323,14 @@ class Pilot final : public AddonInstance {
           ic->deleteSurroundingText(-previous, previous);
         ic->commitString(text);
         switchEnglish(policy);
-      } else if (boundary || p->pending.size() >= 48)
+      } else if (p->pending.size() >= 48)
         finish(ic, p, true);
       else {
         if (terminal)
           show(ic, p->text(false));
-        expire(ic, p, 1600000);
+        // Committed app text can wait as long as the panel. A terminal
+        // preedit must still flush promptly so it never delays a command.
+        expire(ic, p, terminal ? 1600000 : 5000000);
       }
       return;
     }

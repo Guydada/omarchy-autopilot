@@ -14,6 +14,7 @@ TextEdit {
     property bool english: false
     property bool canRevert: false
     property bool ready: false
+    property bool awaitingWord: false
     property int start: 0
     property bool writing: false
     property int since: 12
@@ -41,7 +42,7 @@ TextEdit {
     function resetRun() {
         idle.stop()
         start = length
-        nativeEnglish = canRevert = english = ready = false
+        nativeEnglish = canRevert = english = awaitingWord = ready = false
         since = 12
     }
     // TextEdit.clear() is itself undoable. Assigning text clears Qt's history.
@@ -119,7 +120,7 @@ TextEdit {
             return false
         }
         // Keep the editor responsive even for long, unbroken streams.
-        if (!english && length - start >= 96) { start = length; ready = false }
+        if (!english && length - start >= 96) resetRun()
         writing = true
         insert(length, english && !native ? Pilot.map(c,false) : c)
         cursorPosition = length
@@ -129,13 +130,13 @@ TextEdit {
         since++
         const tail = getText(start,length)
         if (c === " ") {
-            const word = tail.slice(0,-1).split(" ").pop()
-            if (word && Pilot.boundary(word, tail.length === word.length + 1)) {
-                start = length
-                ready = false
-            }
+            const context = Pilot.context(tail)
+            awaitingWord = context.waiting
+            if (context.start || awaitingWord) ready = false
+            start += context.start
             return true
         }
+        if (awaitingWord) return true
         const evidence = Pilot.candidate(tail)
         ready = mode !== "alert" && evidence.ready
         const converted = mode === "auto" && correct()

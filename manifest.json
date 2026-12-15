@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "guydada.autopilot",
   "name": "אוטוPilot",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "author": "Guydada",
   "description": "Offline Hebrew layout correction with optional app scopes for Fcitx 5.",
   "kinds": ["bar-widget"],

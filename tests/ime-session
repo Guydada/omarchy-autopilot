@@ -38,7 +38,13 @@ if [[ "$ARM" == yes ]]; then
   wtype -M ctrl -M alt -k i -m alt -m ctrl
   sleep .1
 fi
-wtype -d 15 -- "$SAMPLE"
+if [[ "$ARM" == pause ]]; then
+  wtype -d 15 -- "${SAMPLE%% *} "
+  sleep 1.9
+  wtype -d 15 -- "${SAMPLE#* }"
+else
+  wtype -d 15 -- "$SAMPLE"
+fi
 sleep .5
 if [[ "$CLIENT" == direct || "$CLIENT" == shell ]]; then echo PASS > result; exit; fi
 if [[ "$CLIENT" != terminal && "$CLIENT" != agent ]]; then wait "$!"; exit; fi

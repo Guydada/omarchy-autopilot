@@ -73,3 +73,11 @@ run_one codex-explicit system org.omarchy.agent yes "$sample" "$en" us agent
 run_one stale-suffix system field.py no "יקךךם ים" "fixed ים" "" changed
 run_one direct-guard system org.omarchy.agent no "$sample" "$sample" us direct
 run_one shell-guard system org.omarchy.agent no "$sample" "$sample" "" shell
+run_one soft-opening system field.py no "יקט בשמ טםו יקךפ" "hey can you help" us prose
+run_one two-openers system field.py no "םי יקט ים' שרק טםו" "oh hey how are you" us prose
+run_one ambiguous-open system field.py no "גם טםו איןמל" "do you think" us prose
+run_one ambiguous-hebrew system field.py no "גם $sample" "גם $en" us prose
+run_one weak-middle system field.py no "בשמ 'ק עם אם איק דאםרק" "can we go to the store" us prose
+run_one brief-pause system field.py pause "$sample" "$en" us prose
+run_one two-spaces system field.py no "גם  טםו איןמל" "do  you think" us prose
+run_one spacing-preserved system field.py no "שלום  גם $sample" "שלום  גם $en" us prose

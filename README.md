@@ -16,7 +16,7 @@ Click the keyboard icon or run `omarchy-shell guydada.autopilot toggle`. Scope a
 | Selected apps | Choose from open app IDs. Click a checked ID to remove it. A browser rule covers the whole browser. |
 | System-wide | Supported Fcitx fields, excluding fields marked sensitive, password, URL, email, numeric or input-method disabled. |
 
-**Text fields.** Hebrew appears immediately without an input-method underline. A likely mistake is replaced only if the field reports the exact expected text at the cursor and there is no selection. A changed range cancels correction. Without surrounding-text support, the plugin can signal and switch layouts only.
+**Text fields.** Hebrew appears immediately without an input-method underline. A likely mistake is replaced only if the field reports the exact expected text at the cursor and there is no selection. A changed range cancels correction. The detector keeps up to five seconds of continuity between keystrokes. For ambiguous openings such as `גם` (“also” or the keys for “do”), it checks the next word before including the opening. Without surrounding-text support, the plugin can signal and switch layouts only.
 
 **Codex CLI.** In Omarchy’s dedicated Foot agent window, automatic detection signals and switches to English for subsequent keystrokes. It leaves the terminal draft intact. The [foreground check](scripts/codex-switch) requires the packaged Codex binary running directly under Foot. It excludes tmux, wrappers and ordinary shells.
 
