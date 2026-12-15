@@ -2,7 +2,7 @@
   "panel": "Panel only",
   "apps": "Selected apps",
   "system": "System-wide",
-  "terminal": "Auto in supported fields. In terminals, Ctrl+Alt+I arms one phrase.",
+  "terminal": "Codex switches to EN. Ctrl+Alt+I arms one terminal phrase for correction.",
   "local": "Only the draft below is active.",
   "install": "Install the Fcitx module with scripts/ime install.",
   "saveError": "Could not save. Check file permissions.",

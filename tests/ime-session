@@ -7,14 +7,26 @@ cd "$(dirname "$(realpath "$0")")"
 [[ "$WAYLAND_DISPLAY" == wayland-* && -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]
 socket="$XDG_RUNTIME_DIR/tmux"
 trap 'tmux -S "$socket" kill-server >/dev/null 2>&1 || true; swaymsg exit >/dev/null 2>&1 || true' EXIT
+if [[ "$CLIENT" == direct || "$CLIENT" == shell ]]; then
+  export PATH="$PWD:$PATH"
+  cp app/scripts/guard app/scripts/codex-switch
+fi
 fcitx5 -D --disable=notifications,cloudpinyin,superwhisper >fcitx.log 2>&1 &
 sleep .6
-if [[ "$CLIENT" == terminal ]]; then
-foot -c /dev/null --app-id=pilot-test tmux -S "$socket" -f /dev/null new-session \
-    env -i PATH=/usr/bin:/bin LANG=C.UTF-8 TERM=tmux-256color HOME="$HOME" CODEX_HOME="$HOME/codex" \
-    /usr/bin/codex --sandbox read-only >foot.log 2>&1 &
-sleep 1.3
-tmux -S "$socket" capture-pane -p | grep 'OpenAI Codex' >/dev/null
+if [[ "$CLIENT" == direct || "$CLIENT" == shell ]]; then
+  cmd=(/usr/bin/sleep 5)
+  if [[ "$CLIENT" == direct ]]; then cmd=(/usr/bin/codex --sandbox read-only); fi
+  foot -c /dev/null --app-id=org.omarchy.agent env -i PATH=/usr/bin:/bin LANG=C.UTF-8 TERM=foot HOME="$HOME" CODEX_HOME="$HOME/codex" "${cmd[@]}" >foot.log 2>&1 &
+  sleep 1.3
+  hyprctl | jq -e '.class=="org.omarchy.agent"' >/dev/null
+elif [[ "$CLIENT" == terminal || "$CLIENT" == agent ]]; then
+  app=pilot-test
+  if [[ "$CLIENT" == agent ]]; then app=org.omarchy.agent; fi
+  foot -c /dev/null --app-id="$app" tmux -S "$socket" -f /dev/null new-session \
+      env -i PATH=/usr/bin:/bin LANG=C.UTF-8 TERM=tmux-256color HOME="$HOME" CODEX_HOME="$HOME/codex" \
+      /usr/bin/codex --sandbox read-only >foot.log 2>&1 &
+  sleep 1.3
+  tmux -S "$socket" capture-pane -p | grep 'OpenAI Codex' >/dev/null
 else
   wtype -s 5000 -k Shift_L &
   python3 field.py &
@@ -28,6 +40,7 @@ if [[ "$ARM" == yes ]]; then
 fi
 wtype -d 15 -- "$SAMPLE"
 sleep .5
-if [[ "$CLIENT" != terminal ]]; then wait "$!"; exit; fi
+if [[ "$CLIENT" == direct || "$CLIENT" == shell ]]; then echo PASS > result; exit; fi
+if [[ "$CLIENT" != terminal && "$CLIENT" != agent ]]; then wait "$!"; exit; fi
 tmux -S "$socket" capture-pane -p | sed 's/ *$//' | grep -Fx "› $EXPECTED" >/dev/null
 echo PASS > result

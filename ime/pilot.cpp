@@ -1,10 +1,12 @@
-// Optional Fcitx composition for supported text fields. No surrounding text.
-// INVARIANT: A terminal needs an explicit one-phrase grant. Sensitive fields
-// never compose. Only Fcitx receives preedit and committed text.
+// Hebrew goes straight to ordinary fields. Before replacing, verify the exact
+// contiguous suffix at an unselected caret in the same input context.
+// INVARIANT: Automatic terminal detection cannot rewrite or submit input.
+// The explicit one-phrase shortcut uses Fcitx composition in the terminal.
 #include "policy.h"
 #include "table.h"
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/misc.h>
+#include <fcitx-utils/utf8.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/inputcontext.h>
@@ -15,14 +17,45 @@
 #include <fcitx/instance.h>
 #include <string_view>
 using namespace fcitx;
+// An unarmed agent window keeps numeric evidence only. The two preceding
+// symbol indices select the next trigram. No terminal draft is retrieved.
+struct Evidence {
+  int strong = 0, total = 0, letters = 0, len = 0, word = 0, ctx = 0;
+  bool push(char32_t c) {
+    if (c == ' ') {
+      if (word <= 0 && len) {
+        *this = {};
+        return false;
+      }
+      if (word >= 36 && len >= 2)
+        strong++;
+      ctx = len = word = 0;
+    } else {
+      const auto slot = ctx * 30 + il.find(c) + 1;
+      ctx = slot % 900;
+      const int value = scores[slot] - 127;
+      word += value;
+      total += value;
+      len++;
+      letters++;
+    }
+    return strong + (word >= 36 && len >= 2) >= 2 && total >= 240 &&
+           letters >= 7;
+  }
+};
 struct Phrase : InputContextProperty {
   std::u32string pending;
+  Evidence evidence;
+  bool tracking = false;
   bool armed = false;
+  bool composing = false;
   bool bridge = false;
   std::unique_ptr<EventSourceTime> timer;
   void clear() {
     pending.clear();
-    armed = bridge = false;
+    tracking = false;
+    evidence = {};
+    composing = armed = bridge = false;
     if (timer)
       timer->setEnabled(false);
   }
@@ -40,30 +73,17 @@ struct Phrase : InputContextProperty {
     return result;
   }
   bool ready(bool &boundary) const {
-    int strong = 0, total = 0, letters = 0, len = 0, word = 0, ctx = 0;
+    Evidence review;
+    bool likely = false;
     for (auto c : pending) {
-      if (c == ' ') {
-        if (word <= 0 && len)
-          boundary = true;
-        if (word >= 36 && len >= 2)
-          strong++;
-        ctx = len = word = 0;
-        continue;
-      }
-      auto pos = ctx * 30 + il.find(c) + 1;
-      ctx = pos % 900;
-      int value = scores[pos] - 127;
-      word += value;
-      total += value;
-      len++;
-      letters++;
+      if (c == ' ' && review.len && review.word <= 0)
+        boundary = true;
+      likely = review.push(c);
     }
-    if (word >= 36 && len >= 2)
-      strong++;
     boundary = boundary || pending == U"אם " || pending == U"כן " ||
                pending == U"גם " || pending == U"יש " || pending == U"ועוד " ||
                pending == U"וגם ";
-    return !boundary && strong >= 2 && total >= 240 && letters >= 7;
+    return !boundary && likely;
   }
 };
 class Pilot final : public AddonInstance {
@@ -88,7 +108,24 @@ class Pilot final : public AddonInstance {
     ic->inputPanel().setClientPreedit(t);
     ic->updatePreedit();
   }
+  static bool matches(const SurroundingText &field, std::string_view suffix) {
+    if (!field.isValid() || field.anchor() != field.cursor() || !field.cursor())
+      return false;
+    const auto &content = field.text();
+    if (content.empty())
+      return false;
+    const auto size = utf8::lengthValidated(content);
+    if (size == utf8::INVALID_LENGTH || size < field.cursor())
+      return false;
+    auto end = utf8::ncharByteLength(content.begin(), field.cursor());
+    return std::string_view(content).substr(0, end).ends_with(suffix);
+  }
+
   static void finish(InputContext *ic, Phrase *p, bool keep) {
+    if (!p->composing) {
+      p->clear();
+      return;
+    }
     auto text = p->text(false);
     p->clear();
     if (text.empty())
@@ -109,6 +146,43 @@ class Pilot final : public AddonInstance {
       p->timer->setNextInterval(usec);
     p->timer->setOneShot();
   }
+  static void switchEnglish(const Policy &policy) {
+    startProcess(
+        {"/usr/bin/timeout", "1", std::string(root) + "/scripts/layout", "us"});
+    if (policy.sound)
+      startProcess({"/usr/bin/timeout", "1", "/usr/bin/pw-play",
+                    std::string(root) + "/assets/chirp.wav"});
+  }
+  void agent(InputContext *ic, Phrase *p, const Key &key) {
+    if (key.states().testAny(KeyState::SimpleMask)) {
+      p->clear();
+      return;
+    }
+    const char32_t c = Key::keySymToUnicode(key.sym());
+    if (il.find(c) == il.npos && c != ' ') {
+      p->clear();
+      return;
+    }
+    if (!p->tracking) {
+      if (c < 0x5d0 && key.code() != 24 && key.code() != 25)
+        return;
+      if (!Policy::read(ic->program()).allowed ||
+          !instance->inputMethod(ic).starts_with("keyboard-"))
+        return;
+      p->tracking = true;
+    }
+    if (p->evidence.push(c)) {
+      p->clear();
+      auto policy = Policy::read(ic->program());
+      if (policy.allowed)
+        startProcess({"/usr/bin/timeout", "1",
+                      std::string(root) + "/scripts/codex-switch",
+                      policy.sound ? "sound" : "quiet"});
+    } else if (p->evidence.letters >= 48 || !p->evidence.letters)
+      p->clear();
+    else
+      expire(ic, p, 1600000);
+  }
   void key(KeyEvent &e) {
     auto ic = e.inputContext();
     if (e.isRelease() || !supported(ic))
@@ -125,8 +199,11 @@ class Pilot final : public AddonInstance {
         terminal && mods == KeyState::Ctrl_Alt &&
         (k.sym() == FcitxKey_i || k.sym() == FcitxKey_I || k.code() == 31 ||
          Key::keySymToUnicode(k.sym()) == U'ן');
-    if (terminal && !p->armed && !p->bridge && !hotkey)
+    if (terminal && !p->armed && !p->bridge && !hotkey) {
+      if (ic->program() == "org.omarchy.agent")
+        agent(ic, p, k);
       return;
+    }
     if (hotkey) {
       if (!Policy::read(ic->program()).allowed ||
           !instance->inputMethod(ic).starts_with("keyboard-"))
@@ -169,7 +246,9 @@ class Pilot final : public AddonInstance {
     }
     if (!mods && (mapped || c == ' ')) {
       p->pending += c;
-      e.filterAndAccept();
+      p->composing = terminal;
+      if (terminal)
+        e.filterAndAccept();
       bool boundary = false;
       if (p->ready(boundary)) {
         auto policy = Policy::read(ic->program());
@@ -177,23 +256,43 @@ class Pilot final : public AddonInstance {
           finish(ic, p, true);
           return;
         }
-        auto text = p->text(true);
+        const auto text = p->text(true);
+        int previous = p->pending.size() - 1;
+        if (!terminal) {
+          p->pending.pop_back();
+          if (!ic->capabilityFlags().testAny(CapabilityFlag::SurroundingText) ||
+              !ic->surroundingText().isValid()) {
+            // No dependable edit range. Preserve the draft and switch only.
+            p->clear();
+            switchEnglish(policy);
+            return;
+          }
+          if (!matches(ic->surroundingText(), p->text(false))) {
+            p->clear();
+            return;
+          }
+          e.filterAndAccept();
+        }
         p->clear();
         p->bridge = true;
         expire(ic, p, 500000);
-        show(ic, "");
+        if (terminal)
+          show(ic, "");
+        else
+          ic->deleteSurroundingText(-previous, previous);
         ic->commitString(text);
-        startProcess({"/usr/bin/timeout", "1",
-                      std::string(root) + "/scripts/layout", "us"});
-        if (policy.sound)
-          startProcess({"/usr/bin/timeout", "1", "/usr/bin/pw-play",
-                        std::string(root) + "/assets/chirp.wav"});
+        switchEnglish(policy);
       } else if (boundary || p->pending.size() >= 48)
         finish(ic, p, true);
       else {
-        show(ic, p->text(false));
+        if (terminal)
+          show(ic, p->text(false));
         expire(ic, p, 1600000);
       }
+      return;
+    }
+    if (!terminal) {
+      p->clear();
       return;
     }
     if (!mods && k.sym() == FcitxKey_BackSpace) {
@@ -224,7 +323,8 @@ public:
           type, EventWatcherPhase::PreInputMethod, [this](Event &event) {
             auto ic = static_cast<InputContextEvent &>(event).inputContext();
             auto p = ic->propertyFor(&property);
-            if (p && (p->armed || p->bridge || !p->pending.empty()))
+            if (p &&
+                (p->armed || p->tracking || p->bridge || !p->pending.empty()))
               finish(ic, p, false);
           }));
   }

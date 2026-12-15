@@ -16,11 +16,13 @@ Click the keyboard icon or run `omarchy-shell guydada.autopilot toggle`. Scope a
 | Selected apps | Choose from open app IDs. Click a checked ID to remove it. A browser rule covers the whole browser. |
 | System-wide | Supported Fcitx fields, excluding fields marked sensitive, password, URL, email, numeric or input-method disabled. |
 
-In an enabled terminal such as Foot, press **Ctrl+Alt+I** before the next phrase. Start within five seconds. Try typing `hello how are you` in a Codex prompt with Hebrew active. The terminal requires a new shortcut after each phrase. Never arm it for a secret or shell command.
+**Text fields.** Hebrew appears immediately without an input-method underline. A likely mistake is replaced only if the field reports the exact expected text at the cursor and there is no selection. A changed range cancels correction. Without surrounding-text support, the plugin can signal and switch layouts only.
+
+**Codex CLI.** In Omarchy’s dedicated Foot agent window, automatic detection signals and switches to English for subsequent keystrokes. It leaves the terminal draft intact. The [foreground check](scripts/codex-switch) requires the packaged Codex binary running directly under Foot. It excludes tmux, wrappers and ordinary shells.
+
+**One-phrase correction.** In a supported terminal, press **Ctrl+Alt+I** before typing. Start within five seconds. This explicit mode uses temporary composition, which the terminal may underline. Escape cancels, Return commits without submitting and a pause commits the original. Never arm it for a secret or shell command.
 
 <img src="assets/apps.png" width="365" alt="Selected apps with an example terminal checked">
-
-Outside the panel the input method composes a short phrase inline. Backspace edits the pending text, Escape cancels and Return commits pending text without submitting it. A pause commits the original after 1.6 seconds. Once committed, editing belongs to the app.
 
 **Panel draft** has separate Auto, Assist and Alert modes. Ctrl+Enter accepts a suggestion and Ctrl+Z restores a reversible correction and Hebrew. Copy anything you wish to keep before closing. Closing clears this draft.
 

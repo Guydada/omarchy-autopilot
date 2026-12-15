@@ -1,0 +1,20 @@
+#!/bin/bash
+# A terminal cannot confirm a suffix. Only signal and switch when the focused
+# agent window is Foot running Codex directly in the foreground. No key injection.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+agent_pid() {
+  hyprctl -j activewindow | jq -er 'select(.class == "org.omarchy.agent") | .pid | numbers'
+}
+pid=$(agent_pid)
+[[ "$pid" =~ ^[1-9][0-9]*$ && /proc/$pid/exe -ef /usr/bin/foot ]] || exit 1
+for child in $(cat "/proc/$pid/task/$pid/children"); do
+  [[ /proc/$child/exe -ef /usr/lib/openai-codex/bin/codex ]] || continue
+  read -r actual name state parent group session tty foreground rest < "/proc/$child/stat"
+  [[ "$actual" == "$child" && "$parent" == "$pid" && "$tty" != 0 &&
+     "$group" == "$foreground" && "$pid" == "$(agent_pid)" ]] || continue
+  scripts/layout us
+  if [[ ${1:-} == sound ]]; then exec pw-play assets/chirp.wav; fi
+  exit 0
+done
+exit 1

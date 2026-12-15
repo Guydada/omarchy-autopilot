@@ -9,7 +9,13 @@ cp tests/ime-session "$lab/session"
 cp tests/field.py "$lab/"
 mkdir -p "$lab"/{home/codex,run,app/scripts,app/assets}
 printf '#!/bin/bash\necho "$1" >> "%s/layout"\n' "$lab" > "$lab/app/scripts/layout"
-chmod +x "$lab/app/scripts/layout"
+printf '#!/bin/bash\necho agent >> "%s/layout"\n' "$lab" > "$lab/app/scripts/codex-switch"
+cp scripts/codex-switch "$lab/app/scripts/guard"
+cat > "$lab/hyprctl" <<'STUB'
+#!/bin/bash
+swaymsg -t get_tree -r | jq -c '..|objects|select(.focused and .pid)|{class:.app_id,pid}'
+STUB
+chmod +x "$lab/hyprctl" "$lab/app/scripts/"*
 chmod 700 "$lab/run"
 env -i PATH=/usr/bin:/bin HOME="$lab/home" scripts/ime stage "$lab/app"
 g++ -std=c++20 tests/policy.cpp -ljson-c -o "$lab/policy"
@@ -32,7 +38,7 @@ printf 'output * resolution 1024x768\nxwayland disable\nexec %s/session\n' "$lab
 run_one() {
   local label=$1
   : > result
-  rm -f focused
+  rm -f focused preedit-seen
   : > layout
   printf '{"scope":"%s","apps":["%s"],"sound":false}\n' "$2" "$3" > home/.config/omarchy/autopilot.json
   env -i LANG=C.UTF-8 PATH=/usr/bin:/bin HOME="$lab/home" XDG_RUNTIME_DIR="$lab/run" \
@@ -41,7 +47,7 @@ run_one() {
     dbus-run-session -- timeout 12 sway -c "$lab/sway.conf" >run.log 2>&1
   grep -q "Loaded addon autopilot" fcitx.log || { echo "Missing Fcitx module"; exit 1; }
   if ! grep -qx PASS result || [[ "$(cat layout)" != "$7" ]]; then
-    echo "FAIL $label"; grep -i 'autopilot' fcitx.log | head -4 || true; exit 1
+    echo "FAIL $label"; if [[ -e preedit-seen ]]; then echo "Unexpected preedit"; fi; grep -i 'autopilot' fcitx.log | head -4 || true; exit 1
   fi
   echo "PASS $label"
 }
@@ -54,8 +60,16 @@ run_one selected apps pilot-test yes "$sample גםןמע אםגשט" "$en doing 
 run_one excluded apps different yes "$sample" "$sample" ""
 run_one panel panel pilot-test yes "$sample" "$sample" ""
 run_one intentional system pilot-test yes "שלום מה שלומך היום!" "שלום מה שלומך היום!" ""
+run_one hebrew system field.py no "שלום מה שלומך היום" "שלום מה שלומך היום" "" prose
 run_one prose system different no "$sample" "$en" us prose
 run_one sensitive system pilot-test no "$sample" "$sample" "" password
 run_one app-prose apps field.py no "$sample" "$en" us prose
 run_one other-prose apps ignored no "$sample" "$sample" "" prose
 run_one protected-prefix system field.py no "שלום $sample" "שלום $en" us prose
+run_one codex-auto system org.omarchy.agent no "$sample" "$sample" agent agent
+run_one codex-hebrew system org.omarchy.agent no "שלום מה שלומך" "שלום מה שלומך" "" agent
+run_one codex-deny apps different no "$sample" "$sample" "" agent
+run_one codex-explicit system org.omarchy.agent yes "$sample" "$en" us agent
+run_one stale-suffix system field.py no "יקךךם ים" "fixed ים" "" changed
+run_one direct-guard system org.omarchy.agent no "$sample" "$sample" us direct
+run_one shell-guard system org.omarchy.agent no "$sample" "$sample" "" shell
