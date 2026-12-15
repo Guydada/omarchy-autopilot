@@ -2,7 +2,7 @@
 
 [![Omarchy 4.6.1](https://img.shields.io/badge/Omarchy-4.6.1-81a1c1)](https://omarchy.org/) [![GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-a3be8c)](LICENSE)
 
-**אוטוPilot** catches English typed with the standard Israeli keyboard layout inside a temporary Omarchy writing panel. Keep typing through the correction. A short chirp signals the change. Ctrl+Z restores the original keystrokes.
+**אוטוPilot** catches English typed with the standard Israeli keyboard layout inside a temporary Omarchy writing panel. A correction switches Hyprland to US English, including the next app you type in. A short chirp signals the change. While Undo is available, Ctrl+Z restores the original keystrokes and switches back to Hebrew.
 
 <img src="assets/panel.png" width="510" alt="Muted Auto mode after converting hello how are you. Undo is available.">
 
@@ -21,17 +21,17 @@ Click the keyboard icon or run `omarchy-shell guydada.autopilot toggle`. Select 
 
 | Mode | What happens |
 | --- | --- |
-| Auto | Converts a likely English phrase after evidence from two words. Continues in English inside the draft. |
+| Auto | Converts a likely English phrase after evidence from two words. Switches the desktop to English. |
 | Assist | Signals a likely mistake. Use Ctrl+Enter when Convert appears. |
-| Alert | Signals while suspicious typing continues. Leaves the letters alone. |
+| Alert | Signals while suspicious typing continues. Keeps the text and layout unchanged. |
 
 **Closing the panel clears the draft.** Copy anything you want to keep first. Mute suppresses audio. Clear resets the text and undo history. Preferences last for the current shell session.
 
 ## Scope and limits
 
-The plugin works only in its own plain-text field. It leaves your system layout, browser, other editors and terminal alone. There is no global keyboard listener, automatic clipboard access, network service or saved typing history. See [privacy](SECURITY.md).
+Detection and text edits stay inside this plain-text panel. A confirmed correction changes the desktop layout. All keyboards must share the same US and Israeli layout pair in either order. If the switch fails, the panel reports it and keeps the local correction. There is no global keyboard listener, automatic clipboard access, network service or saved typing history. See [privacy](SECURITY.md).
 
-Use lowercase English prose with the standard US and Israeli layouts. The detector looks at typing at the end of the draft. Cursor movement, other edits, a focus change or a five-second pause end continuous translation. The Undo button shows when the converted range is still reversible.
+Use lowercase English prose with the standard US and Israeli layouts. The detector looks at typing at the end of the draft. Cursor movement, other edits, a focus change or a five-second pause end local translation. The desktop layout persists until changed. The Undo button shows when the converted range is still reversible.
 
 Short words can be ambiguous. A leading `גם` can mean Hebrew “also” or the English keys for “do”. The detector preserves it. Names, punctuation and mixed-language text can yield missed or partial corrections. Try Assist for mixed writing.
 

@@ -1,6 +1,6 @@
 # אוטוPilot
 
-Read [README](README.md) and [decisions](DECISIONS.md). [BarWidget.qml](BarWidget.qml) owns the shell interface and audio. [PilotEdit.qml](PilotEdit.qml) owns the edit boundary and [Pilot.js](Pilot.js) scores candidates.
+Read [README](README.md) and [decisions](DECISIONS.md). [BarWidget.qml](BarWidget.qml) owns the shell interface and audio. [PilotEdit.qml](PilotEdit.qml) owns the edit boundary and [Pilot.js](Pilot.js) scores candidates. [scripts/layout](scripts/layout) applies and verifies explicit layout requests.
 
 ## Verification
 

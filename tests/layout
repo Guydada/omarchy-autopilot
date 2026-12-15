@@ -1,0 +1,41 @@
+#!/bin/bash
+# Exercise the exact helper against a disposable Hyprland stand-in.
+# Never call the desktop during the automated suite.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/hyprctl" "$tmp/current"; rmdir "$tmp"' EXIT
+export PATH="$tmp:$PATH" current="$tmp/current"
+cat > "$tmp/hyprctl" <<'SH'
+#!/bin/bash
+set -eu
+case "$*" in
+  "-j devices") cat "$current" ;;
+  "switchxkblayout all "[01])
+    if [[ ${stuck:-} != yes ]]; then
+      data=$(jq -c --argjson n "$3" '.keyboards[].active_layout_index=$n' "$current")
+      echo "$data" > "$current"
+    fi
+    echo ok ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x "$tmp/hyprctl"
+reset() { printf '{"keyboards":[{"layout":"%s","active_layout_index":1},{"layout":"%s","active_layout_index":0}]}\n' "$1" "$2" > "$current"; }
+reset us,il us,il
+scripts/layout us
+jq -e 'all(.keyboards[]; .active_layout_index==0)' "$current" >/dev/null
+scripts/layout il
+jq -e 'all(.keyboards[]; .active_layout_index==1)' "$current" >/dev/null
+if stuck=yes scripts/layout us; then exit 1; fi
+reset il,us il,us
+scripts/layout us
+jq -e 'all(.keyboards[]; .active_layout_index==1)' "$current" >/dev/null
+for extra in us il,us us,il,fr; do
+  reset us,il "$extra"
+  before=$(cat "$current")
+  if scripts/layout us; then exit 1; fi
+  [[ $(cat "$current") == "$before" ]]
+done
+if scripts/layout next; then exit 1; fi
+echo 'Verified absolute layouts, drift, reverse order, failed readback and unsupported keyboards'

@@ -6,3 +6,4 @@
 4. Preserve ambiguous Hebrew prefixes even at the cost of partial English conversion. Keep an offset for explicit undo. Derive the original from the unchanged range instead of retaining a second copy.
 5. A short generated tone plays only on demand. A one-shot timeout bounds the player. Muting keeps the visual counter available without opening an audio stream.
 6. GPL-3.0-or-later follows the Omarchy plugin ecosystem. The repository checks retain their individual MIT notices.
+7. Desktop switching supersedes the local-only decision in item 2. An accepted correction selects US English across a compatible seat and undo selects Hebrew. Absolute indices prevent toggle drift. Local translation bridges the handoff without delaying input. Alert never changes layouts.

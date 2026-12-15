@@ -1,8 +1,9 @@
-// The bar owns preferences and a fixed, local audio command.
+// The bar owns preferences, sound and serialized layout changes.
 // The writing surface exists only while the panel is open.
 // INVARIANT: No draft text is sent to IPC, settings or a process.
 import QtQuick
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
@@ -29,6 +30,31 @@ Panel {
         id: tone
         command: ["timeout", "1", "pw-play", decodeURIComponent(Qt.resolvedUrl("assets/chirp.wav").toString().replace(/^file:\/\//, ""))]
         onExited: code => root.audioError = code !== 0
+    }
+    // Live outside the draft so closing the panel cannot abort a committed switch.
+    Process {
+        id: keyboard
+        property string desired: ""
+        property string applying: ""
+        property bool failed: false
+        readonly property string helper: decodeURIComponent(Qt.resolvedUrl("scripts/layout").toString().replace(/^file:\/\//, ""))
+        function request(target) {
+            if (target !== "us" && target !== "il") return
+            desired = target
+            failed = false
+            if (running) return
+            applying = target
+            command = ["timeout", "1", helper, target]
+            running = true
+        }
+        onExited: code => {
+            if (desired !== applying) {
+                request(desired)
+                return
+            }
+            failed = code !== 0
+            if (!failed && panel.focusTarget) panel.focusTarget.layoutChanged(applying)
+        }
     }
     KeyboardPanel {
         id: panel
@@ -126,6 +152,16 @@ Panel {
                                 else if (r.y+r.height > viewport.contentY+viewport.height)
                                     viewport.contentY = r.y+r.height-viewport.height
                             }
+                            onLayoutRequested: target => keyboard.request(target)
+                            Connections {
+                                target: Hyprland
+                                function onRawEvent(event) {
+                                    if (event.name !== "activelayout" || !edit.canRevert) return
+                                    const name = event.parse(2)[1]
+                                    if (name === "English (US)") edit.layoutChanged("us")
+                                    if (name === "Hebrew") edit.layoutChanged("il")
+                                }
+                            }
                             onAlert: {
                                 body.count++
                                 if (root.audible && !tone.running) tone.running = true
@@ -139,7 +175,8 @@ Panel {
                     Caption {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Commons.Color.accent
-                        text: strings.t(root.audioError ? "mutedError" : edit.english ? "english"
+                        text: strings.t(keyboard.failed ? "layoutError" : root.audioError ? "mutedError"
+                                      : edit.nativeEnglish ? "switched" : edit.english ? "english"
                                       : edit.ready ? "possible" : "waiting")
                     }
                     Row {

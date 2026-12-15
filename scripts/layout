@@ -1,0 +1,16 @@
+#!/bin/bash
+# Select a fixed layout on a compatible seat. Never interpolate device names.
+# INVARIANT: "all" is valid only when every keyboard shares the same pair.
+# Read back the result because a successful IPC call can still leave drift.
+set -euo pipefail
+case ${1:-} in us|il) ;; *) exit 2 ;; esac
+pair=$(hyprctl -j devices | jq -er '[.keyboards[].layout] | unique | if length == 1 then .[0] else empty end')
+case "$pair:$1" in
+  us,il:us|il,us:il) index=0 ;;
+  us,il:il|il,us:us) index=1 ;;
+  *) exit 2 ;;
+esac
+hyprctl switchxkblayout all "$index" >/dev/null
+hyprctl -j devices | jq -e --arg pair "$pair" --argjson n "$index" '
+  (.keyboards | length > 0) and all(.keyboards[]; .layout == $pair and .active_layout_index == $n)
+' >/dev/null

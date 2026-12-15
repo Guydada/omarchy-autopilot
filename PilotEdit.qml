@@ -18,6 +18,14 @@ TextEdit {
     property bool writing: false
     property int since: 12
     signal alert()
+    signal layoutRequested(string target)
+    property bool nativeEnglish: false
+
+    function layoutChanged(target) {
+        if (!canRevert) return
+        if (target === "us") nativeEnglish = true
+        else if (nativeEnglish) nativeEnglish = english = false
+    }
 
     Timer {
         id: idle
@@ -33,7 +41,7 @@ TextEdit {
     function resetRun() {
         idle.stop()
         start = length
-        canRevert = english = ready = false
+        nativeEnglish = canRevert = english = ready = false
         since = 12
     }
     // TextEdit.clear() is itself undoable. Assigning text clears Qt's history.
@@ -69,7 +77,9 @@ TextEdit {
         cursorPosition = length
         writing = false
         ready = false
+        nativeEnglish = false
         canRevert = english = !inverse
+        layoutRequested(inverse ? "il" : "us")
         idle.restart()
         return true
     }
@@ -80,17 +90,38 @@ TextEdit {
         return true
     }
 
-    function handle(c) {
+    // Hyprland notifications and Qt key events travel independently. For
+    // shared punctuation, prefer physical XKB keycodes (or evdev minus 8).
+    function isUS(c, scan) {
+        if (!english) return false
+        if (c === "'") {
+            if (scan === 25 || scan === 17) return false // W
+            if (scan === 48 || scan === 40) return true  // apostrophe
+        }
+        if (c === ",") {
+            if (scan === 59 || scan === 51) return true  // comma
+            if (scan === 48 || scan === 40) return false
+        }
+        if (c === "/") {
+            if (scan === 24 || scan === 16) return false // Q
+            if (scan === 61 || scan === 53) return true  // slash
+        }
+        return nativeEnglish && /^[ -~]$/.test(c)
+    }
+    function handle(c, scan) {
         if (!english && canRevert) resetRun()
+        // US characters may reach Qt before the compositor event.
+        if (english && /^[a-z]$/.test(c)) nativeEnglish = true
+        const native = isUS(c,scan)
         const neutral = english && /^[A-Z0-9!?@#$%&*()_,+-]$/.test(c)
-        if (!eligible() || c.length !== 1 || (c !== " " && !neutral && !Model.il.includes(c))) {
+        if (!eligible() || c.length !== 1 || (c !== " " && !native && !neutral && !Model.il.includes(c))) {
             resetRun()
             return false
         }
         // Keep the editor responsive even for long, unbroken streams.
         if (!english && length - start >= 96) { start = length; ready = false }
         writing = true
-        insert(length, english ? Pilot.map(c,false) : c)
+        insert(length, english && !native ? Pilot.map(c,false) : c)
         cursorPosition = length
         writing = false
         idle.restart()
@@ -125,6 +156,6 @@ TextEdit {
             return
         }
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
-        if (event.text.length && handle(event.text)) event.accepted = true
+        if (event.text.length && handle(event.text,event.nativeScanCode)) event.accepted = true
     }
 }

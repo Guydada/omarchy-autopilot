@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "guydada.autopilot",
   "name": "אוטוPilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Guydada",
   "description": "A private writing panel for English typed on a Hebrew keyboard layout.",
   "kinds": ["bar-widget"],

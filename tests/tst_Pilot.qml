@@ -12,7 +12,9 @@ TestCase {
     visible: true
     PilotEdit { id: edit; anchors.fill: parent }
     SignalSpy { id: bell; target: edit; signalName: "alert" }
+    SignalSpy { id: requests; target: edit; signalName: "layoutRequested" }
     function init() {
+        requests.clear()
         edit.discard()
         edit.mode = "auto"
         edit.forceActiveFocus()
@@ -186,6 +188,64 @@ TestCase {
         type(raw("hello how are you"))
         edit.focus = false
         edit.forceActiveFocus()
+        keyClick(Qt.Key_Z,Qt.ControlModifier)
+        compare(edit.text,raw("hello how are you"))
+    }
+    function test_desktopSwitch() {
+        type(raw("hello how are"))
+        compare(requests.signalArguments.map(args => args[0]),["us"])
+        edit.layoutChanged("us")
+        type(" you, what's new?")
+        compare(edit.text,"hello how are you, what's new?")
+        keyClick(Qt.Key_Z,Qt.ControlModifier)
+        compare(requests.signalArguments.map(args => args[0]),["us","il"])
+        compare(edit.text,raw("hello how are you, what")+","+raw("s new?"))
+    }
+    function test_switchOnlyAfterConfirm() {
+        edit.mode="alert"
+        type(raw("hello how are you"))
+        compare(requests.count,0)
+        edit.discard()
+        edit.mode="assist"
+        type(raw("hello how are you"))
+        compare(requests.count,0)
+        verify(edit.correct())
+        compare(requests.signalArguments.map(args => args[0]),["us"])
+    }
+    function test_manualLayoutWins() {
+        type(raw("hello how are you"))
+        edit.layoutChanged("us")
+        edit.layoutChanged("il")
+        type(" שלום")
+        compare(edit.text,"hello how are you שלום")
+        compare(requests.count,1)
+    }
+    function test_manualAfterFocus() {
+        type(raw("hello how are you"))
+        edit.layoutChanged("us")
+        edit.focus = false
+        edit.forceActiveFocus()
+        edit.layoutChanged("il")
+        verify(!edit.nativeEnglish)
+    }
+    function test_firstEnglishComma(){
+        type(raw("hello how"))
+        verify(edit.handle(",", 59))
+        edit.layoutChanged("us")
+        type(" are you")
+        compare(edit.text,"hello how, are you")
+    }
+    function test_queuedHebrewW(){
+        type(raw("hello ho"))
+        verify(edit.english)
+        edit.layoutChanged("us")
+        verify(edit.handle(raw("w"), 25))
+        compare(edit.text,"hello how")
+    }
+    function test_manualUndo(){
+        type(raw("hello how are you"))
+        edit.layoutChanged("us")
+        edit.layoutChanged("il")
         keyClick(Qt.Key_Z,Qt.ControlModifier)
         compare(edit.text,raw("hello how are you"))
     }
